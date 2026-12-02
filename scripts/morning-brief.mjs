@@ -175,7 +175,7 @@ async function main() {
     results.push("iphone: ready");
   }
   // 📧 Email (to Aman, then each worker)
-  const to = s.email || process.env.BRIEF_EMAIL || "amanraju024@gmail.com";
+  const to = s.email || process.env.BRIEF_EMAIL || "armethods.au@gmail.com";
   const from = process.env.GMAIL_ADDRESS || "amanraju024@gmail.com";
   let mailer = null;
   const mail = async (m) => {

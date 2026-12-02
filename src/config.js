@@ -10,7 +10,7 @@ export const firebaseConfig = {
 
 // The owner's email: the first sign-up with this address becomes the admin.
 // Must match ownerEmail() in firestore.rules.
-export const OWNER_EMAIL = "amanraju024@gmail.com";
+export const OWNER_EMAIL = "armethods.au@gmail.com";
 
 // Google Maps "demo key" (free, no billing account). Google pauses it for the day at its daily
 // limit instead of charging. Used for business search via Places API (New).

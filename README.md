@@ -22,7 +22,7 @@ Live at **https://armethods.web.app**
   `FIREBASE_SERVICE_ACCOUNT` repository secret.
 
 ## First run
-1. Open the site and choose **Owner setup**, then create the account for amanraju024@gmail.com.
+1. Open the site and choose **Owner setup**, then create the account for armethods.au@gmail.com.
    That account becomes the admin.
 2. Go to **Admin → Team** to create logins for workers.
 

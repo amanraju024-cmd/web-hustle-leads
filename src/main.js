@@ -2213,7 +2213,7 @@ async function screenTeam() {
       <h3>🔊 iPhone reads it out loud</h3>
       <div id="speakBox"></div>
       <h3>📧 Email</h3>
-      <input id="bEmail" type="email" maxlength="120" placeholder="amanraju024@gmail.com" aria-label="Email to">
+      <input id="bEmail" type="email" maxlength="120" placeholder="armethods.au@gmail.com" aria-label="Email to">
       <p class="muted small">Needs a one-time Gmail app password saved in GitHub as GMAIL_APP_PASSWORD.</p>
       <details class="small" id="tgBox"><summary>📞 Telegram call (optional)</summary>
         <ol class="steps small">

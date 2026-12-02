@@ -11,7 +11,7 @@ import {
 } from "firebase/firestore";
 
 let env;
-const OWNER = { uid: "owner", email: "amanraju024@gmail.com" };
+const OWNER = { uid: "owner", email: "armethods.au@gmail.com" };
 
 before(async () => {
   env = await initializeTestEnvironment({

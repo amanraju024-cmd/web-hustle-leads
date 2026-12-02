@@ -1,0 +1,28 @@
+name: Move owner login
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: New owner email (same password, same data)
+        default: armethods.au@gmail.com
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Move the owner login
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NEW_OWNER_EMAIL: ${{ inputs.email }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node scripts/move-owner.mjs
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
