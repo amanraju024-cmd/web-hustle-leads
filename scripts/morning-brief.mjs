@@ -191,8 +191,10 @@ async function main() {
     } catch (e) { results.push("email: failed " + e.message); }
   } else results.push(process.env.GMAIL_APP_PASSWORD ? "email: off" : "email: skipped (no GMAIL_APP_PASSWORD secret)");
   // 👥 Each worker's progress email
-  if (s.teamEmails !== false && sentBefore("team emails")) skip("team emails");
-  else if (s.teamEmails !== false) {
+  // Worker emails and group posts stay off unless ticked in Admin (paused 2 Dec 2026)
+  if (s.workerEmails !== true) results.push("team emails: paused");
+  else if (sentBefore("team emails")) skip("team emails");
+  else {
     const emails = await buildWorkerEmails(db);
     if (DRY) { for (const m of emails) console.log(`---- TO ${m.to} (${m.mood}) ----\n${m.subject}\n\n${m.text}`); if (emails.length) results.push(`team emails: ${emails.length} (dry run)`); }
     else if (emails.length && !process.env.GMAIL_APP_PASSWORD) results.push("team emails: skipped (no GMAIL_APP_PASSWORD secret)");
@@ -206,7 +208,8 @@ async function main() {
     }
   }
   // 👥 Team WhatsApp group scoreboard
-  if (waConfigured()) {
+  if (waConfigured() && s.groupPosts !== true) results.push("group: paused");
+  else if (waConfigured()) {
     if (sentBefore("group")) skip("group");
     else try { await postToGroup(await morningScoreboard(db)); results.push(DRY ? "group: (dry run)" : "group: ok"); }
     catch (e) { results.push("group: failed " + e.message); }

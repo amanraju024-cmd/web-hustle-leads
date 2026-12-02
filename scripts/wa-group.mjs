@@ -299,6 +299,7 @@ async function teamChanges(db, state, patch) {
 export async function hourlyGroupUpdates(db, now = new Date()) {
   const log = [];
   if (!waConfigured()) return log;
+  if ((await db.doc("settings/brief").get()).data()?.groupPosts !== true) { log.push("whatsapp group: paused"); return log; }
   if (quietHours(now) && !env.WA_FORCE) { log.push("whatsapp group: quiet hours, held"); return log; }
   const stateRef = db.doc("settings/waGroup");
   const state = (await stateRef.get()).data() || {};
