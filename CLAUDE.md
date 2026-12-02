@@ -1,6 +1,6 @@
 # AR Methods: project notes for Claude
 
-Owner: Aman Raju (CEO, AR Methods, Perth WA web design). Sales team cold-calls local businesses to sell websites.
+Owner: Aman Raju (CEO, AR Methods, Perth WA web design). Business email and owner login: armethods.au@gmail.com (moved Dec 2026 with `move-owner.yml`). Sales team cold-calls local businesses to sell websites.
 
 ## Two separate things (never mix them up)
 - **armethods.web.app**: the team app in THIS repo (vanilla JS + esbuild, Firebase Spark: Auth, Firestore australia-southeast2, Hosting site `armethods`). Deploys on push to `main` via GitHub Actions (tests must pass).
