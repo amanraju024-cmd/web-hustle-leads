@@ -1,0 +1,38 @@
+name: Add a lead
+
+on:
+  workflow_dispatch:
+    inputs:
+      name: { description: Business name, required: true }
+      suburb: { description: Suburb, required: true }
+      address: { description: Street address, required: false }
+      phone: { description: Phone, required: false }
+      category: { description: Trade (e.g. Bakery), required: false }
+      website: { description: Website or Instagram/Facebook link, required: false }
+      notes: { description: Notes for the lead card, required: false }
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Add the lead to the owner's leads
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          LEAD_NAME: ${{ inputs.name }}
+          LEAD_SUBURB: ${{ inputs.suburb }}
+          LEAD_ADDRESS: ${{ inputs.address }}
+          LEAD_PHONE: ${{ inputs.phone }}
+          LEAD_CATEGORY: ${{ inputs.category }}
+          LEAD_WEBSITE: ${{ inputs.website }}
+          LEAD_NOTES: ${{ inputs.notes }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node scripts/add-lead.mjs
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
