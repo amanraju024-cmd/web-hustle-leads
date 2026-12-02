@@ -201,7 +201,7 @@ async function main() {
     else if (emails.length) {
       let sent = 0; const bad = [];
       for (const m of emails) {
-        try { await mail({ from: `Aman at AR Methods <${from}>`, replyTo: from, to: m.to, subject: m.subject, text: m.text, html: m.html }); sent++; }
+        try { await mail({ from: `AR Methods <${from}>`, replyTo: from, to: m.to, subject: m.subject, text: m.text, html: m.html }); sent++; }
         catch (e) { bad.push(`${m.name}: ${e.message}`); }
       }
       results.push(`team emails: ${sent} sent` + (bad.length ? `, failed ${bad.join("; ")}` : ""));

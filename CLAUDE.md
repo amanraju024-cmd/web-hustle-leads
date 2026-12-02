@@ -11,7 +11,7 @@ Owner: Aman Raju (CEO, AR Methods, Perth WA web design). Sales team cold-calls l
 - No card details anywhere; stay on free tiers (Spark plan, so no Cloud Storage: chat files live in Firestore).
 - No personal name or printed phone number on anything public. "Call us" button → tel:+61493523482. Instagram: https://www.instagram.com/ar.methods_/
 - No fake testimonials/stats. Australian English. Must not look/sound AI-made.
-- Never paste the service account JSON; it lives in the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. Gmail app password is the secret `GMAIL_APP_PASSWORD`.
+- Never paste the service account JSON; it lives in the GitHub secret `FIREBASE_SERVICE_ACCOUNT`. Gmail app password is the secret `GMAIL_APP_PASSWORD`. Business emails (follow-ups, enquiry replies, worker emails, brief) send from armethods.au@gmail.com once its app password is in the secret `BUSINESS_GMAIL_APP_PASSWORD` (workflows fall back to the old Gmail until then).
 
 ## Business numbers
 - Packages: Starter $500, Pro $850, Premium $1200 (write prices without a thousands comma). Care plans $10/$20/$30/$45 a month.

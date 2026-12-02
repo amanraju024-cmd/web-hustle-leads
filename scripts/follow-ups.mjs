@@ -3,7 +3,7 @@
 //  2. 📧 Automatic follow-ups: leads marked Interested with an email get 4 emails over 10 days
 //     (day 0, 2, 5, 10), weekdays 8am–6pm Perth only. They stop by themselves when the lead replies,
 //     unsubscribes, or moves on from Interested (Won, Not interested, ...).
-// Emails go out from Aman's Gmail (GMAIL_APP_PASSWORD). Replies land in that inbox.
+// Emails go out from the business Gmail (GMAIL_ADDRESS + its app password, set by the workflow). Replies land in that inbox.
 // DRY_RUN=1 prints instead of sending.
 import { initializeApp, applicationDefault } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
