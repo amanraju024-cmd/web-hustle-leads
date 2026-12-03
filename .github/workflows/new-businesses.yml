@@ -1,0 +1,40 @@
+name: New businesses
+
+on:
+  schedule:
+    - cron: '41 3 * * 3'   # Wednesdays ~11:40am Perth (the ABN extract updates early in the week)
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: Dry run (just list them, save nothing)
+        type: boolean
+        default: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the ABN bulk extract (data.gov.au, free)
+        run: |
+          curl -fsS "https://data.gov.au/data/api/3/action/package_show?id=abn-bulk-extract" \
+            | jq -r '.result.resources[] | select(.url|test("public_split_.*\\.zip$";"i")) | .url' > urls.txt
+          cat urls.txt
+          test "$(wc -l < urls.txt)" -ge 1
+          i=0; while read -r u; do i=$((i+1)); curl -fsSL --retry 3 "$u" -o "part$i.zip"; done < urls.txt
+          ls -la part*.zip
+      - name: Save new Perth businesses
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY: ${{ inputs.dry && '--dry' || '' }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          for z in part*.zip; do unzip -p "$z"; done | grep -F '<State>WA</State>' | node scripts/new-businesses.mjs $DRY
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
