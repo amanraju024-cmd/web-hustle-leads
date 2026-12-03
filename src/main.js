@@ -1224,18 +1224,22 @@ function drawMyLeads() {
     all: () => true,
   };
   const label = { active: "To call today", all: "All" };
-  const shown = leads.filter(groups[state.leadFilter] || groups.active).sort((a, b) => {
+  const q = (state.leadQuery || "").trim().toLowerCase();
+  const matches = (l) => !q || [l.name, l.suburb, l.phone, l.category].some((v) => String(v || "").toLowerCase().includes(q));
+  // searching looks through every lead, whichever tab is open
+  const shown = leads.filter(q ? matches : (groups[state.leadFilter] || groups.active)).sort((a, b) => {
     const ad = a.status === "Call back" && toDate(a.callbackAt), bd = b.status === "Call back" && toDate(b.callbackAt);
     if (ad && bd) return ad - bd;
     if (ad) return -1;
     if (bd) return 1;
-    if (a.status === "New" && b.status === "New") return leadScore(b) - leadScore(a);
+    if (a.status === "New" && b.status === "New") return (b.source === "manual") - (a.source === "manual") || leadScore(b) - leadScore(a);
     return (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0);
   });
   const queueSize = callQueue(leads).length;
   body.innerHTML = `
     ${queueSize ? `<button class="primary callmode-start" data-callmode>📞 Start call mode <span>${queueSize} to call, hottest first</span></button>` : ""}
-    <div class="toolbar"><button class="ghost small" data-addref>🤝 Add a referral</button></div>
+    <div class="toolbar"><button class="ghost small" data-addref>🤝 Add a referral</button>
+      <input id="leadSearch" type="search" placeholder="🔍 Search my leads" aria-label="Search my leads" value="${esc(state.leadQuery || "")}" style="flex:1;min-width:160px"></div>
     <div class="chips">${Object.keys(groups).map((k) =>
       `<button class="chip ${state.leadFilter === k ? "on" : ""}" data-lf="${esc(k)}">${esc(label[k] || k)} (${leads.filter(groups[k]).length})</button>`).join("")}</div>
     ${(state.leadFilter || "active") === "active" ? `<p class="muted small">New leads, call-backs due today, and No answer leads you last tried ${RETRY_DAYS}+ days ago. Interested leads are in their own tab.</p>` : ""}
@@ -1243,6 +1247,13 @@ function drawMyLeads() {
       : `<div class="empty">${!leads.length ? `No leads yet. <a href="#find">Find and claim some</a>.` : (state.leadFilter || "active") === "active" ? `Nothing left to call today 🎉 <a href="#find">Find new leads</a> to keep going.` : "No leads in this group."}</div>`}</div>`;
   body.querySelectorAll("[data-lf]").forEach((b) => b.addEventListener("click", () => { state.leadFilter = b.dataset.lf; drawMyLeads(); }));
   body.querySelector("[data-addref]")?.addEventListener("click", () => showReferralForm());
+  const search = body.querySelector("#leadSearch");
+  search?.addEventListener("input", () => {
+    state.leadQuery = search.value;
+    const pos = search.selectionStart;
+    search.blur(); drawMyLeads(); // the redraw skips while an input has focus, so let go first
+    const again = $("#leadSearch"); again?.focus(); again?.setSelectionRange(pos, pos);
+  });
   body.querySelector("[data-callmode]")?.addEventListener("click", () => { state.callMode = true; state.callDone = new Set(); setPresencePage("callmode"); window.scrollTo(0, 0); drawMyLeads(); });
   body.querySelectorAll("article[data-id]").forEach(wireLeadCard);
 }

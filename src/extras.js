@@ -210,6 +210,8 @@ export function leadScore(l) {
   s += l.websiteKind === "none" ? 20 : l.websiteKind === "social" ? 12 : 0;
   if (l.maybeSite) s -= 15;
   if (l.referredBy) s += 25; // a client vouched for us
+  if (l.source === "manual") s += 25; // hand-picked warm lead the owner added
+
   if (l.oldSite) s = Math.max(s, 40 + Math.round(l.oldSite.score / 2)); // redesign leads: how outdated the site is
   return Math.max(1, Math.min(99, s));
 }
