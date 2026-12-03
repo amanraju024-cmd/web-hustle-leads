@@ -11,14 +11,14 @@ const DRY = process.argv.includes("--dry");
 const unxml = (s) => String(s || "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
 export const perthMetro = (pc) => { const n = Number(pc); return (n >= 6000 && n <= 6199) || (n >= 6207 && n <= 6214); };
 const SKIP_TYPES = /trust|superannuation|super fund|partnership of trust|deceased|government|state|local|non-regulated|approved deposit/i;
-const SKIP_NAMES = /\b(holdings?|investments?|nominees?|super(annuation)?|trust|trustee|capital|property group|properties|family|corporation|equity|securities|asset|finance group)\b/i;
+const SKIP_NAMES = /\b(foundation|association|church|ministr(y|ies)|club inc|holdings?|investments?|nominees?|super(annuation)?|trust|trustee|capital|property group|properties|family|corporation|equity|securities|asset|finance group)\b/i;
 const SMALL = new Set(["and", "of", "the", "for", "in", "on", "at", "to", "by", "a", "an", "&"]);
 
 export function niceName(s) {
   return unxml(s).toLowerCase().replace(/\s+/g, " ").trim().split(" ").map((w, i) => {
     if (i > 0 && SMALL.has(w)) return w;
     if (/^(wa|nfc|bbq|diy|it|hr|abn|au|nbn|ndis|cbd|pty|ltd)$/.test(w)) return w === "pty" ? "Pty" : w === "ltd" ? "Ltd" : w.toUpperCase();
-    return w.replace(/(^|[-'(/])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+    return w.replace(/(^|[-(/])([a-z])/g, (m, p, c) => p + c.toUpperCase());
   }).join(" ");
 }
 
@@ -47,8 +47,11 @@ export function parseAbr(line, since) {
   if (!pc || !perthMetro(pc)) return null;
   const type = unxml((line.match(/<EntityTypeText>([^<]*)<\/EntityTypeText>/) || [])[1]);
   if (SKIP_TYPES.test(type)) return null;
+  // sole traders often register their own name: skip those (a person's name isn't a business to pitch)
+  const person = new Set([...line.matchAll(/<(GivenName|FamilyName)>([^<]+)<\/\1>/g)].flatMap((m) => unxml(m[2]).toLowerCase().split(/[\s-]+/)));
+  const isPersonName = (n) => { const w = n.toLowerCase().replace(/[^a-z\s'-]/g, " ").split(/[\s-]+/).filter(Boolean); return person.size > 0 && w.length > 0 && w.every((x) => person.has(x) || x.length <= 1); };
   const names = [...line.matchAll(/<NonIndividualName type="(BN|TRD)"><NonIndividualNameText>([^<]+)<\/NonIndividualNameText>/g)]
-    .map((m) => niceName(m[2])).filter((n) => n.length > 2 && !SKIP_NAMES.test(n));
+    .map((m) => niceName(m[2])).filter((n) => n.length > 2 && !SKIP_NAMES.test(n) && !isPersonName(n));
   const unique = [...new Set(names)];
   if (!unique.length) return null;
   const d = abnM[2];

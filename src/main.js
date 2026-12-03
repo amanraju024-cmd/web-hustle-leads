@@ -610,9 +610,9 @@ async function route() {
   const [name, arg] = (location.hash.replace(/^#\/?/, "") || "home").split("/");
   const routes = {
     home: screenHome, find: screenFind, leads: screenLeads, board: screenBoard, account: screenAccount, lockin: screenLockin, reviews: screenReviews, chat: screenChat, start: screenStart,
-    admin: screenAdmin, worker: screenWorker, pool: screenPool, team: screenTeam, report: screenReport, dms: screenDms, brand: screenBrand, care: screenCare, packages: screenPackages, referrals: screenReferrals,
+    admin: screenAdmin, worker: screenWorker, pool: screenPool, team: screenTeam, report: screenReport, dms: screenDms, newbiz: screenNewBiz, brand: screenBrand, care: screenCare, packages: screenPackages, referrals: screenReferrals,
   };
-  const adminOnly = ["admin", "worker", "pool", "team", "report", "dms", "brand", "care", "packages", "referrals"];
+  const adminOnly = ["admin", "worker", "pool", "team", "report", "dms", "newbiz", "brand", "care", "packages", "referrals"];
   let fn = routes[name] || screenHome;
   // new workers land on the Start here guide the first time they open the app
   if (!isAdmin() && (name === "home" || !routes[name]) && !startProgress().seen) { location.replace("#start"); return; }
@@ -1769,9 +1769,79 @@ function screenDms() {
   state.unsub.push(D.watchAllLeads((rows) => { leads = rows; if ($("#dmList")) draw(); }, (e) => { $("#dmList").innerHTML = errorBox(D.authMessage(e)); }));
 }
 
+// =====================================================================
+// New businesses (admin): Perth businesses registered in the last few weeks (weekly ABN job)
+// =====================================================================
+function screenNewBiz() {
+  setTitle("New businesses");
+  let tab = "new", rows = [], trade = "";
+  view().innerHTML = `${adminNav("newbiz")}
+    <h1 class="page">New businesses</h1>
+    <p class="muted">Perth businesses that registered in the last few weeks, from the government's free ABN list (updated every Wednesday). Brand new businesses usually don't have a website yet and nobody else has called them.</p>
+    <p class="muted small"><b>How:</b> tap <b>🔎 Find on Google</b>, grab their number (or Instagram/Facebook link), paste it in and tap <b>Add to pool</b>. Nothing online yet? Tap <b>Skip</b> and check back in a few weeks.</p>
+    <p class="muted small" id="nbRun"></p>
+    <div class="chips" id="nbTabs"></div>
+    <div class="toolbar"><select id="nbTrade" aria-label="Trade"><option value="">All trades</option></select></div>
+    <div id="nbList"><div class="loading"><span class="spinner"></span></div></div>`;
+  D.getNewBizRun().then((r) => { if (r?.lastRun && $("#nbRun")) $("#nbRun").textContent = `Last checked ${fmtDateTime(r.lastRun)} · ${r.lastAdded || 0} new that week.`; }).catch(() => {});
+  const card = (b) => `<article class="lead nb-card" data-id="${esc(b.id)}">
+    <div class="lead-main">
+      <h3>${esc(b.name)} ${b.trade ? `<span class="badge">${esc(b.trade)}</span>` : ""}</h3>
+      <p class="muted">WA ${esc(b.postcode)} · registered ${esc(prettyDay(b.registered))}${b.otherNames?.length ? ` · also trades as ${esc(b.otherNames.join(", "))}` : ""}</p>
+      ${b.status === "new" ? `<div class="toolbar">
+        <a class="ghost small btn-link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`${b.name} ${b.postcode} WA`)}">🔎 Find on Google</a>
+        <a class="ghost small btn-link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`${b.name} Perth instagram OR facebook`)}">Socials</a></div>
+      <div class="nb-form">
+        <input data-phone type="tel" placeholder="Phone" aria-label="Phone">
+        <input data-suburb placeholder="Suburb" aria-label="Suburb">
+        <input data-link placeholder="Website, Instagram or Facebook (optional)" aria-label="Website or social link">
+      </div>
+      <div class="toolbar"><button class="primary small" data-add>Add to pool</button><button class="linkbtn" data-skip>Skip</button></div>`
+      : `<p class="small muted">${b.status === "added" ? "✓ Added to the pool" : "Skipped"} <button class="linkbtn" data-undo>Undo</button></p>`}
+    </div></article>`;
+  const draw = () => {
+    const counts = { new: 0, added: 0, skipped: 0 };
+    rows.forEach((b) => { counts[b.status] = (counts[b.status] || 0) + 1; });
+    $("#nbTabs").innerHTML = [["new", "To check"], ["added", "Added"], ["skipped", "Skipped"]].map(([k, l]) => `<button class="chip ${tab === k ? "on" : ""}" data-nbtab="${k}">${l} (${counts[k]})</button>`).join("");
+    $("#nbTabs").querySelectorAll("[data-nbtab]").forEach((x) => x.addEventListener("click", () => { tab = x.dataset.nbtab; draw(); }));
+    const trades = [...new Set(rows.filter((b) => b.status === tab && b.trade).map((b) => b.trade))].sort();
+    $("#nbTrade").innerHTML = `<option value="">All trades</option>${trades.map((t) => `<option ${t === trade ? "selected" : ""}>${esc(t)}</option>`).join("")}<option value="?" ${trade === "?" ? "selected" : ""}>Not sure</option>`;
+    // known trades first (easier to pitch), newest first within that
+    const list = rows.filter((b) => b.status === tab && (!trade || (trade === "?" ? !b.trade : b.trade === trade)))
+      .sort((a, z) => (!!z.trade - !!a.trade) || String(z.registered).localeCompare(String(a.registered))).slice(0, 80);
+    $("#nbList").innerHTML = list.length ? `<div class="list">${list.map(card).join("")}</div>`
+      : `<div class="empty">${rows.length ? "Nothing here." : "No new businesses yet. The weekly check runs every Wednesday."}</div>`;
+    $("#nbList").querySelectorAll(".nb-card").forEach((el) => {
+      const b = rows.find((x) => x.id === el.dataset.id);
+      el.querySelector("[data-skip]")?.addEventListener("click", () => D.setNewBizStatus(b.id, "skipped").catch((e) => toast(D.authMessage(e), "bad")));
+      el.querySelector("[data-undo]")?.addEventListener("click", () => D.setNewBizStatus(b.id, "new").catch((e) => toast(D.authMessage(e), "bad")));
+      el.querySelector("[data-add]")?.addEventListener("click", async (e) => {
+        const phone = el.querySelector("[data-phone]").value.trim(), suburb = el.querySelector("[data-suburb]").value.trim();
+        let link = el.querySelector("[data-link]").value.trim();
+        if (!phone && !link) return toast("Add a phone number or a link first", "bad");
+        if (phone && !cleanPhone(phone).valid) return toast("That phone number doesn't look right", "bad");
+        if (!suburb) return toast("Add their suburb", "bad");
+        if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
+        const lead = { name: b.name, phone: phone ? cleanPhone(phone).display : "", suburb, category: b.trade || "", source: "New business (ABN)",
+          website: safeUrl(link) ? link : "", websiteKind: !link ? "none" : socialOf(link) ? "social" : "website" };
+        lead.id = leadKey(lead);
+        await busy(e.currentTarget, "Adding", async () => {
+          try {
+            const added = await D.addToPool(state.me, [lead]);
+            await D.setNewBizStatus(b.id, "added", lead.id);
+            toast(added ? `${b.name} is in the pool. ${phone ? "Ready to call." : "It'll show in DMs."}` : `${b.name} was already in the system.`);
+          } catch (err) { toast(D.authMessage(err), "bad"); }
+        });
+      });
+    });
+  };
+  $("#nbTrade").addEventListener("change", () => { trade = $("#nbTrade").value; draw(); });
+  state.unsub.push(D.watchNewBiz((r) => { rows = r; if ($("#nbList")) draw(); }, (e) => { $("#nbList").innerHTML = errorBox(D.authMessage(e)); }));
+}
+
 function adminNav(active) {
   return `<div class="subnav">
-    ${[["admin", "Overview"], ["report", "Weekly report"], ["pool", "Leads"], ["dms", "DMs"], ["care", "Care plans"], ["referrals", "Referrals"], ["packages", "Packages"], ["team", "Team"], ["brand", "Brand kit"]].map(([id, l]) => `<a href="#${id}" class="${active === id ? "on" : ""}">${l}</a>`).join("")}
+    ${[["admin", "Overview"], ["report", "Weekly report"], ["pool", "Leads"], ["dms", "DMs"], ["newbiz", "New businesses"], ["care", "Care plans"], ["referrals", "Referrals"], ["packages", "Packages"], ["team", "Team"], ["brand", "Brand kit"]].map(([id, l]) => `<a href="#${id}" class="${active === id ? "on" : ""}">${l}</a>`).join("")}
   </div>`;
 }
 

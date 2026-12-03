@@ -214,6 +214,14 @@ export function watchMyLeads(uid, cb, onErr) {
   return onSnapshot(query(collection(db, "leads"), where("assignedTo", "==", uid)),
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
 }
+/** Admin: newly registered Perth businesses found by the weekly ABN job (newest first). */
+export function watchNewBiz(cb, onErr) {
+  return onSnapshot(query(collection(db, "newBiz"), orderBy("registered", "desc"), limit(600)),
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);
+}
+export const setNewBizStatus = (abn, status, leadId = "") =>
+  updateDoc(doc(db, "newBiz", abn), { status, leadId, updatedAt: serverTimestamp() });
+export async function getNewBizRun() { const s = await getDoc(doc(db, "settings", "newBiz")); return s.exists() ? s.data() : null; }
 export function watchAllLeads(cb, onErr) {
   return onSnapshot(query(collection(db, "leads"), orderBy("updatedAt", "desc"), limit(2000)),
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onErr);

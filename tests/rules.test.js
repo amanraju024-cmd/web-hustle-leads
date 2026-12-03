@@ -482,6 +482,20 @@ test("iPhone spoken brief: fetchable by its secret id, never listable or writabl
   await assertFails(setDoc(doc(as("owner"), "settings/brief"), { speakKey: "a".repeat(80) }));
 });
 
+// ---------- new businesses (weekly ABN job) ----------
+test("new businesses: only admin reads them and can only mark them added/skipped", async () => {
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "newBiz/51234567890"), { name: "Jc's Plumbing", postcode: "6155", registered: "2026-11-20", status: "new" }));
+  await assertSucceeds(getDoc(doc(as("owner"), "newBiz/51234567890")));
+  await assertFails(getDoc(doc(as("w1"), "newBiz/51234567890")));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "newBiz/51234567890")));
+  await assertSucceeds(updateDoc(doc(as("owner"), "newBiz/51234567890"), { status: "added", leadId: "jcs-plumbing--bibra-lake", updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(as("owner"), "newBiz/51234567890"), { status: "hacked" }));
+  await assertFails(updateDoc(doc(as("owner"), "newBiz/51234567890"), { name: "Changed" }));
+  await assertFails(updateDoc(doc(as("w1"), "newBiz/51234567890"), { status: "skipped" }));
+  await assertFails(setDoc(doc(as("owner"), "newBiz/999"), { name: "Made up", status: "new" }));
+  await assertFails(setDoc(doc(as("owner"), "settings/newBiz"), { lastAdded: 5 }));
+});
+
 // ---------- website enquiries, follow-ups, unsubscribe ----------
 test("anyone can send a website enquiry, but only a valid one, and only admin reads them", async () => {
   const anon = env.unauthenticatedContext().firestore();
