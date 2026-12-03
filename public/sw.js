@@ -10,7 +10,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return; // Firebase, Google etc. go straight to the network
-  const immutable = /\/app-[A-Za-z0-9]+\.js$/.test(url.pathname) || /\.(png|webmanifest|woff2)$/.test(url.pathname);
+  const immutable = /\/(app|check)-[A-Za-z0-9]+\.js$/.test(url.pathname) || /\.(png|webmanifest|woff2)$/.test(url.pathname);
   if (immutable) {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }

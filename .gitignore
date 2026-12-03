@@ -3,3 +3,5 @@ node_modules/
 .firebase/
 public/index.html
 public/app-*.js
+public/check.html
+public/check-*.js

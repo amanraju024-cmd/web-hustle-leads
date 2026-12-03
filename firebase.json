@@ -13,7 +13,7 @@
       ],
       "headers": [
         {
-          "source": "/app-*.js",
+          "source": "/@(app|check)-*.js",
           "headers": [
             {
               "key": "Cache-Control",
@@ -65,6 +65,21 @@
               "value": "no-cache"
             }
           ]
+        },
+        {
+          "source": "/check.html",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/check",
+          "destination": "/check.html"
         }
       ]
     },

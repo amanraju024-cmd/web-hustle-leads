@@ -3,9 +3,9 @@
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from "node:fs";
 
-for (const f of readdirSync("public")) if (/^app(-[A-Z0-9]+)?\.js$/i.test(f)) unlinkSync(`public/${f}`);
+for (const f of readdirSync("public")) if (/^(app|check)(-[A-Z0-9]+)?\.js$/i.test(f)) unlinkSync(`public/${f}`);
 const result = await build({
-  entryPoints: { app: "src/main.js" },
+  entryPoints: { app: "src/main.js", check: "src/check.js" },
   bundle: true,
   format: "esm",
   minify: true,
@@ -22,3 +22,9 @@ const html = readFileSync("src/index.html", "utf8").replace('src="app.js"', `src
 if (!html.includes(out)) throw new Error("index.html template is missing the app.js script tag");
 writeFileSync("public/index.html", html);
 console.log("wrote public/index.html ->", out);
+// public "Free website check" page (armethods.web.app/check)
+const checkJs = Object.keys(result.metafile.outputs).find((f) => /check-.*\.js$/.test(f)).split("/").pop();
+const checkHtml = readFileSync("src/check.html", "utf8").replace('src="check.js"', `src="${checkJs}"`);
+if (!checkHtml.includes(checkJs)) throw new Error("check.html template is missing the check.js script tag");
+writeFileSync("public/check.html", checkHtml);
+console.log("wrote public/check.html ->", checkJs);
