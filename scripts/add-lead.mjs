@@ -24,6 +24,10 @@ if (existing.exists) {
     await ref.update({ notes: [d.notes, s("LEAD_NOTES")].filter(Boolean).join("\n"), updatedAt: FieldValue.serverTimestamp() });
     console.log("added the notes");
   }
+  const fill = {};
+  for (const [k, env] of [["phone", "LEAD_PHONE"], ["address", "LEAD_ADDRESS"], ["category", "LEAD_CATEGORY"]]) if (s(env) && s(env) !== d[k]) fill[k] = s(env);
+  if (s("LEAD_WEBSITE") && s("LEAD_WEBSITE") !== d.website) Object.assign(fill, { website: s("LEAD_WEBSITE"), websiteKind: /instagram\.com|facebook\.com/i.test(s("LEAD_WEBSITE")) ? "social" : "website" });
+  if (Object.keys(fill).length) { await ref.update({ ...fill, updatedAt: FieldValue.serverTimestamp() }); console.log(`updated ${Object.keys(fill).join(", ")}`); }
   process.exit(0);
 }
 const website = s("LEAD_WEBSITE");
