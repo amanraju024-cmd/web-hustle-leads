@@ -1778,26 +1778,29 @@ function screenNewBiz() {
   view().innerHTML = `${adminNav("newbiz")}
     <h1 class="page">New businesses</h1>
     <p class="muted">Perth businesses that registered in the last few weeks, from the government's free ABN list (updated every Wednesday). Brand new businesses usually don't have a website yet and nobody else has called them.</p>
-    <p class="muted small"><b>How:</b> tap <b>🔎 Find on Google</b>, grab their number (or Instagram/Facebook link), paste it in and tap <b>Add to pool</b>. Nothing online yet? Tap <b>Skip</b> and check back in a few weeks.</p>
+    <p class="muted small"><b>Phone numbers are found for you:</b> every morning the app looks these up on Google Maps and puts the ones it's sure about straight into the pool, ready to call. The ones left here aren't on Google yet (the app tries again in 2 weeks). For those, tap <b>🔎 Find on Google</b> or <b>Socials</b>, paste a number or Instagram/Facebook link and tap <b>Add to pool</b>, or <b>Skip</b>.</p>
     <p class="muted small" id="nbRun"></p>
     <div class="chips" id="nbTabs"></div>
     <div class="toolbar"><select id="nbTrade" aria-label="Trade"><option value="">All trades</option></select></div>
     <div id="nbList"><div class="loading"><span class="spinner"></span></div></div>`;
-  D.getNewBizRun().then((r) => { if (r?.lastRun && $("#nbRun")) $("#nbRun").textContent = `Last checked ${fmtDateTime(r.lastRun)} · ${r.lastAdded || 0} new that week.`; }).catch(() => {});
+  D.getNewBizRun().then((r) => { if (r?.lastRun && $("#nbRun")) $("#nbRun").textContent = `New list ${fmtDateTime(r.lastRun)} · ${r.lastAdded || 0} new that week${r.lastPhoneRun ? ` · phone lookup ${fmtDateTime(r.lastPhoneRun)}: ${r.lastPhoneAdded || 0} added to the pool` : ""}.`; }).catch(() => {});
   const card = (b) => `<article class="lead nb-card" data-id="${esc(b.id)}">
     <div class="lead-main">
       <h3>${esc(b.name)} ${b.trade ? `<span class="badge">${esc(b.trade)}</span>` : ""}</h3>
       <p class="muted">WA ${esc(b.postcode)} · registered ${esc(prettyDay(b.registered))}${b.otherNames?.length ? ` · also trades as ${esc(b.otherNames.join(", "))}` : ""}</p>
+      ${b.status === "new" && b.lookup ? `<p class="small muted">🔍 ${b.lookup === "on Google, no phone" ? "On Google but no phone listed" : "Not on Google yet"}${b.nextLookup ? ` · the app checks again ${esc(fmtDateTime(b.nextLookup).replace(/,.*$/, ""))}` : " · checked 3 times, try Instagram/Facebook"}</p>` : ""}
       ${b.status === "new" ? `<div class="toolbar">
         <a class="ghost small btn-link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`${b.name} ${b.postcode} WA`)}">🔎 Find on Google</a>
         <a class="ghost small btn-link" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`${b.name} Perth instagram OR facebook`)}">Socials</a></div>
       <div class="nb-form">
         <input data-phone type="tel" placeholder="Phone" aria-label="Phone">
-        <input data-suburb placeholder="Suburb" aria-label="Suburb">
-        <input data-link placeholder="Website, Instagram or Facebook (optional)" aria-label="Website or social link">
+        <input data-suburb placeholder="Suburb" aria-label="Suburb" value="${esc(b.found?.suburb || "")}">
+        <input data-link placeholder="Website, Instagram or Facebook (optional)" aria-label="Website or social link" value="${esc(b.found?.website || "")}">
       </div>
       <div class="toolbar"><button class="primary small" data-add>Add to pool</button><button class="linkbtn" data-skip>Skip</button></div>`
-      : `<p class="small muted">${b.status === "added" ? "✓ Added to the pool" : "Skipped"} <button class="linkbtn" data-undo>Undo</button></p>`}
+      : b.foundBy === "google"
+        ? `<p class="small muted">📞 Found on Google${b.found?.phone ? ` (${esc(b.found.phone)}${b.found.suburb ? `, ${esc(b.found.suburb)}` : ""})` : ""} and added to the pool automatically</p>`
+        : `<p class="small muted">${b.status === "added" ? "✓ Added to the pool" : "Skipped"} <button class="linkbtn" data-undo>Undo</button></p>`}
     </div></article>`;
   const draw = () => {
     const counts = { new: 0, added: 0, skipped: 0 };

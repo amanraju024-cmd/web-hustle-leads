@@ -1,0 +1,30 @@
+name: Find phone numbers
+
+on:
+  schedule:
+    - cron: '17 1 * * *'   # every day ~9:17am Perth
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: How many businesses to look up (Google's free daily limit is shared with Find leads)
+        default: '100'
+
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Look up new businesses on Google Maps and add matches to the pool
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PHONE_LIMIT: ${{ inputs.limit || vars.PHONE_LIMIT || '100' }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node scripts/find-phones.mjs
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

@@ -26,6 +26,7 @@ Owner: Aman Raju (CEO, AR Methods, Perth WA web design). Business email and owne
 - Admin **DMs** page (#dms): Instagram/Facebook-only pool leads, rotating DM templates, Copy & open → Sent → Replied → Interested → Won tracker, 3-day follow-ups. Sent by hand only (Meta bans DM bots). Brief reports DM stats.
 - Public **free website check** page: armethods.web.app/check (src/check.html + src/check.js, built to public/check.html; must stay on armethods.web.app because the PageSpeed key is locked to that address). `?site=example.com.au` runs it straight away. Call-back form saves an enquiry with package "Website check" (results in the message); follow-ups emails the owner and sends the visitor a copy.
 - `new-businesses.yml` Wednesdays: downloads the free ABN bulk extract (data.gov.au), keeps WA ABNs active in the last 28 days with a Perth metro postcode and a registered business name (skips people's own names, trusts, holdings), saves to `newBiz/{abn}`. Admin **New businesses** page (#newbiz): Find on Google → paste phone/link + suburb → Add to pool, or Skip.
+- `find-phones.yml` daily 9:17am Perth: looks up `newBiz` (status new) on Google Places with the app's key (PHONE_LIMIT, default 100/day, shared daily cap with Find leads), strict name match (`sameBusiness`), WA address, not closed → creates a pool lead and marks it added (foundBy google). No match: retries after 14 then 21 days.
 - `follow-ups.yml` hourly: website/NFC enquiries (email owner, auto-reply) and 4-step follow-up emails for Interested leads (weekdays 8am–6pm).
 
 ## Testing
