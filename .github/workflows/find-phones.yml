@@ -2,7 +2,9 @@ name: Find phone numbers
 
 on:
   schedule:
-    - cron: '17 1 * * *'   # every day ~9:17am Perth
+    # 2:41pm Perth: just before Google's daily limit resets (midnight US Pacific, 3–4pm Perth), so it
+    # mostly uses searches the team didn't need today, and Find leads gets a fresh allowance soon after
+    - cron: '41 6 * * *'
   workflow_dispatch:
     inputs:
       limit:
