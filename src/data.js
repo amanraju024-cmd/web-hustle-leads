@@ -221,6 +221,7 @@ export function watchNewBiz(cb, onErr) {
 }
 export const setNewBizStatus = (abn, status, leadId = "") =>
   updateDoc(doc(db, "newBiz", abn), { status, leadId, updatedAt: serverTimestamp() });
+export async function getShareRun() { const s = await getDoc(doc(db, "settings", "share")); return s.exists() ? s.data() : null; }
 export async function getNewBizRun() { const s = await getDoc(doc(db, "settings", "newBiz")); return s.exists() ? s.data() : null; }
 export function watchAllLeads(cb, onErr) {
   return onSnapshot(query(collection(db, "leads"), orderBy("updatedAt", "desc"), limit(2000)),

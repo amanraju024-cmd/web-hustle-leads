@@ -97,3 +97,20 @@ test("old website scoring: very old code (no doctype)", () => {
   const r = scoreSite({ quick: quickSignals("https://old.com.au"), full: { mobile: false, speed: 60, https: true, noDoctype: true } });
   assert.equal(r.score, 60); assert.ok(r.reasons.some((x) => x.startsWith("Very old code")));
 });
+
+import { sharePlan, poolOrder } from "../src/extras.js";
+test("auto-share: best pool leads first, fair turns, topped up to the target", () => {
+  const pool = [
+    { id: "a", phone: "0400000001", source: "maps", reviews: 200, rating: 4.8, websiteKind: "none" },
+    { id: "b", phone: "0400000002", source: "New business (ABN)" },
+    { id: "c", phone: "", source: "New business (ABN)" }, // no phone: never shared
+    { id: "d", phone: "0400000004", source: "manual" },
+    { id: "e", phone: "0400000005", source: "maps", assignedTo: "x" }, // already someone's
+    { id: "f", phone: "0400000006", source: "maps", status: "Not interested" }, // already called
+    { id: "g", phone: "0400000007", source: "maps", reviews: 3 },
+  ];
+  assert.deepEqual(poolOrder(pool).map((l) => l.id), ["b", "d", "a", "g"]);
+  const plan = sharePlan([{ id: "w1", name: "Amy", newCount: 0 }, { id: "w2", name: "Ben", newCount: 1 }, { id: "w3", name: "Cal", newCount: 5 }], pool, 2);
+  assert.deepEqual(plan.map((p) => [p.worker.id, p.leads.map((l) => l.id)]), [["w1", ["b", "a"]], ["w2", ["d"]]]);
+  assert.deepEqual(sharePlan([{ id: "w1", name: "Amy", newCount: 0 }], [], 5), []);
+});

@@ -332,6 +332,8 @@ service cloud.firestore {
         && shortString(request.resource.data.get('leadId', ''), 300);
       allow create: if false;
     }
+    // Last morning lead share (written by the share-leads job)
+    match /settings/share { allow read: if isAdmin(); allow write: if false; }
     match /settings/newBiz {
       allow read: if isAdmin();
       allow write: if false;
@@ -375,6 +377,10 @@ service cloud.firestore {
         && request.resource.data.get('teamEmails', true) is bool
         && request.resource.data.get('workerEmails', false) is bool
         && request.resource.data.get('groupPosts', false) is bool
+        && request.resource.data.get('autoShare', true) is bool
+        && request.resource.data.get('shareCount', 10) is int
+        && request.resource.data.get('shareCount', 10) >= 1
+        && request.resource.data.get('shareCount', 10) <= 50
         && shortString(request.resource.data.get('whatsappPhone', ''), 20)
         && shortString(request.resource.data.get('whatsappKey', ''), 40)
         && shortString(request.resource.data.get('speakKey', ''), 64);

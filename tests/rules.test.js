@@ -479,6 +479,14 @@ test("iPhone spoken brief: fetchable by its secret id, never listable or writabl
   await assertFails(setDoc(doc(as("owner"), "settings/brief"), { teamEmails: "yes" }));
   await assertSucceeds(setDoc(doc(as("owner"), "settings/brief"), { workerEmails: false, groupPosts: true }));
   await assertFails(setDoc(doc(as("owner"), "settings/brief"), { groupPosts: "on" }));
+  await assertSucceeds(setDoc(doc(as("owner"), "settings/brief"), { autoShare: true, shareCount: 10 }));
+  await assertFails(setDoc(doc(as("owner"), "settings/brief"), { autoShare: "yes" }));
+  await assertFails(setDoc(doc(as("owner"), "settings/brief"), { shareCount: 0 }));
+  await assertFails(setDoc(doc(as("owner"), "settings/brief"), { shareCount: 200 }));
+  await assertFails(setDoc(doc(as("owner"), "settings/brief"), { shareCount: 5.5 }));
+  await assertSucceeds(getDoc(doc(as("owner"), "settings/share")));
+  await assertFails(getDoc(doc(as("w1"), "settings/share")));
+  await assertFails(setDoc(doc(as("owner"), "settings/share"), { lastShared: 3 }));
   await assertFails(setDoc(doc(as("owner"), "settings/brief"), { speakKey: "a".repeat(80) }));
 });
 

@@ -375,3 +375,33 @@ export function dmFor(lead, followUp = false) {
   return variants[Math.abs(h) % variants.length];
 }
 export { groupOf };
+
+// =====================================================================
+// Auto-share: every weekday morning the app tops each worker up to N fresh leads from the pool
+// =====================================================================
+const millis = (t) => (t && typeof t.toMillis === "function" ? t.toMillis() : t instanceof Date ? t.getTime() : Number(t) || 0);
+/** Best pool leads first: brand-new businesses (ABN) with a phone, then hand-added ones, then by lead score. */
+export function poolOrder(leads) {
+  const rank = (l) => (l.source === "New business (ABN)" ? 2 : l.source === "manual" ? 1 : 0);
+  return leads
+    .filter((l) => !l.assignedTo && l.phone && (l.status || "New") === "New")
+    .sort((a, b) => rank(b) - rank(a) || leadScore(b) - leadScore(a) || millis(b.createdAt) - millis(a.createdAt));
+}
+/**
+ * Fair share: each worker is topped up to `perWorker` uncalled ("New") leads.
+ * Handed out one at a time in turns, so nobody gets all the best ones.
+ * workers: [{ id, name, newCount }]. Returns [{ worker, leads: [...] }] (workers who get nothing are left out).
+ */
+export function sharePlan(workers, pool, perWorker) {
+  const queue = poolOrder(pool);
+  const plan = workers
+    .map((w) => ({ worker: w, need: Math.max(0, perWorker - (w.newCount || 0)), leads: [] }))
+    .filter((p) => p.need > 0)
+    .sort((a, b) => b.need - a.need || String(a.worker.name).localeCompare(String(b.worker.name)));
+  let i = 0;
+  while (queue.length && plan.some((p) => p.leads.length < p.need)) {
+    const p = plan[i++ % plan.length];
+    if (p.leads.length < p.need) p.leads.push(queue.shift());
+  }
+  return plan.filter((p) => p.leads.length).map(({ worker, leads }) => ({ worker, leads }));
+}

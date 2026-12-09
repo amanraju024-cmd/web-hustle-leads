@@ -1,6 +1,7 @@
 // Builds public/: bundles src/main.js into a content-hashed file (so phones can cache it
 // forever) and writes public/index.html pointing at it.
 import { build } from "esbuild";
+import { writePages } from "./src/pages.mjs";
 import { readFileSync, writeFileSync, readdirSync, unlinkSync } from "node:fs";
 
 for (const f of readdirSync("public")) if (/^(app|check)(-[A-Z0-9]+)?\.js$/i.test(f)) unlinkSync(`public/${f}`);
@@ -28,3 +29,5 @@ const checkHtml = readFileSync("src/check.html", "utf8").replace('src="check.js"
 if (!checkHtml.includes(checkJs)) throw new Error("check.html template is missing the check.js script tag");
 writeFileSync("public/check.html", checkHtml);
 console.log("wrote public/check.html ->", checkJs);
+// suburb landing pages (armethods.web.app/web-design/...) + sitemap.xml
+console.log("wrote", writePages(), "suburb pages + sitemap.xml");

@@ -1,0 +1,32 @@
+name: Share pool leads
+
+on:
+  schedule:
+    # 6:51am Perth, Monday to Friday (Sun–Thu in UTC): before the 7:30 brief, so each worker starts with fresh leads
+    - cron: '51 22 * * 0-4'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: Only show who would get what (don't assign anything)
+        type: boolean
+        default: false
+
+jobs:
+  share:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Top each worker up with leads from the pool
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY: ${{ inputs.dry && '1' || '' }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node scripts/share-leads.mjs
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

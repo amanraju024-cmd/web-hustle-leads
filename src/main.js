@@ -2318,6 +2318,10 @@ async function screenTeam() {
       <h3>💬 Team WhatsApp group</h3>
       <label class="check"><input type="checkbox" id="bGroup"> Post automatic updates to the team WhatsApp group</label>
       <p class="muted small">Morning scoreboard, 9am shift start, 1pm check-in, 5pm wrap, deal alerts, goal unlocks, enquiries and team changes. Untick to pause them all.</p>
+      <h3>🎯 Lead sharing</h3>
+      <label class="check"><input type="checkbox" id="bShare" checked> Share pool leads out to the team every weekday at 6:50am</label>
+      <div class="inline small"><label for="bShareN">Top each worker up to</label><input id="bShareN" type="number" min="1" max="50" value="10" style="width:5em"><span>uncalled leads</span></div>
+      <p class="muted small">Takes unassigned leads with a phone number from the pool, newest businesses first, and hands them out in turns so it's fair. Workers who already have enough uncalled leads get none. <span id="shareLast"></span></p>
       <p class="muted small">The brief also shows at the top of Admin with a ▶ Listen button.</p>
       <button type="submit" class="primary">Save</button>
     </form>
@@ -2351,13 +2355,16 @@ async function screenTeam() {
       catch (err) { toast(D.authMessage(err), "bad"); }
     });
   });
+  D.getShareRun().then((r) => {
+    if (r && r.lastRun && $("#shareLast")) $("#shareLast").textContent = `Last share: ${r.lastShared} lead${r.lastShared === 1 ? "" : "s"} on ${r.lastRun.toDate().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}.`;
+  }).catch(() => {});
   let briefTouched = false;
   $("#briefForm").addEventListener("input", () => { briefTouched = true; });
   D.getBriefSettings().then((b) => {
     if (!$("#briefForm") || briefTouched) return;
     $("#bUser").value = b.telegramUser || ""; if (b.telegramUser) $("#tgBox").open = true; $("#bEmail").value = b.email || "";
     $("#bCall").checked = b.call !== false; $("#bMsg").checked = b.message !== false; $("#bMail").checked = b.sendEmail !== false;
-    $("#bWa").checked = b.whatsapp !== false; $("#bTeam").checked = b.workerEmails === true; $("#bGroup").checked = b.groupPosts === true; $("#bWaPhone").value = b.whatsappPhone || ""; $("#bWaKey").value = b.whatsappKey || "";
+    $("#bWa").checked = b.whatsapp !== false; $("#bTeam").checked = b.workerEmails === true; $("#bGroup").checked = b.groupPosts === true; $("#bShare").checked = b.autoShare !== false; $("#bShareN").value = Number.isInteger(b.shareCount) ? b.shareCount : 10; $("#bWaPhone").value = b.whatsappPhone || ""; $("#bWaKey").value = b.whatsappKey || "";
     briefSpeakKey = b.speakKey || ""; drawSpeak();
   }).catch(() => {});
   let briefSpeakKey = "";
@@ -2392,7 +2399,8 @@ async function screenTeam() {
     if ($("#bWaPhone").value.trim() && !/^\+?[0-9 ]{8,16}$/.test($("#bWaPhone").value.trim())) return toast("Check the WhatsApp number", "bad");
     if (/^(1234567|123456)$/.test($("#bWaKey").value.trim())) return toast("That's the example key. Use the API key CallMeBot sends you on WhatsApp.", "bad");
     const data = { telegramUser: u ? "@" + u : "", email: $("#bEmail").value.trim(), call: $("#bCall").checked, message: $("#bMsg").checked, sendEmail: $("#bMail").checked,
-      whatsapp: $("#bWa").checked, whatsappPhone: $("#bWaPhone").value.trim(), whatsappKey: ($("#bWaKey").value.match(/\d{4,}/) || [$("#bWaKey").value.trim()])[0], speakKey: briefSpeakKey, workerEmails: $("#bTeam").checked, groupPosts: $("#bGroup").checked };
+      whatsapp: $("#bWa").checked, whatsappPhone: $("#bWaPhone").value.trim(), whatsappKey: ($("#bWaKey").value.match(/\d{4,}/) || [$("#bWaKey").value.trim()])[0], speakKey: briefSpeakKey, workerEmails: $("#bTeam").checked, groupPosts: $("#bGroup").checked,
+      autoShare: $("#bShare").checked, shareCount: Math.min(50, Math.max(1, Math.round(Number($("#bShareN").value) || 10))) };
     await busy(e.submitter || $("#briefForm button[type=submit]"), "Saving", async () => {
       try { await D.saveBriefSettings(data); toast("Saved. Your next brief comes tomorrow at 7:30am."); }
       catch (err) { toast(D.authMessage(err), "bad"); }
