@@ -74,30 +74,29 @@
               "value": "no-cache"
             }
           ]
-        },
-        {
-          "source": "/web-design/**",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "public, max-age=600"
-            }
-          ]
-        },
-        {
-          "source": "/sitemap.xml",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "public, max-age=3600"
-            }
-          ]
         }
       ],
       "rewrites": [
         {
           "source": "/check",
           "destination": "/check.html"
+        }
+      ],
+      "redirects": [
+        {
+          "source": "/web-design",
+          "destination": "https://armethods.com",
+          "type": 301
+        },
+        {
+          "source": "/web-design/**",
+          "destination": "https://armethods.com",
+          "type": 301
+        },
+        {
+          "source": "/sitemap.xml",
+          "destination": "https://armethods.com/sitemap.xml",
+          "type": 301
         }
       ]
     },

@@ -1,3 +1,4 @@
+// NOT BUILT: content for suburb pages, to be moved onto armethods.com (see CLAUDE.md).
 // Writes the suburb landing pages, the /web-design/ list page and sitemap.xml into public/.
 // Plain HTML, no script: they load instantly and Google reads every word.
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
