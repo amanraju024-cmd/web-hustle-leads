@@ -8,6 +8,8 @@ import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { GOOGLE_MAPS_KEY } from "../src/config.js";
 import { leadKey } from "../src/search.js";
 import { cleanPhone } from "../src/util.js";
+import { splitEvenly } from "../src/extras.js";
+import { loadTeam, applyPlan, unassignedNewBusinesses } from "./assign.mjs";
 
 const LIMIT = Number(process.env.PHONE_LIMIT || 100);
 const DAY = 864e5;
@@ -92,9 +94,13 @@ async function main() {
         createdBy: "system", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
     }
-    await b.ref.update({ status: "added", leadId: id, foundBy: "google", found, phoneTries: tries, lookedUpAt: FieldValue.serverTimestamp(), lookup: "added to pool" });
+    await b.ref.update({ status: "added", leadId: id, foundBy: "google", found, phoneTries: tries, lookedUpAt: FieldValue.serverTimestamp(), lookup: "added" });
     added++;
   }
+  // Hand every new business found (plus any left in the pool from before) straight to the team, split evenly
+  const team = await loadTeam(db);
+  const shared = await applyPlan(db, splitEvenly(team, await unassignedNewBusinesses(db)), "new businesses split");
+  console.log(`split ${shared} new business lead${shared === 1 ? "" : "s"} between ${team.map((t) => t.name).join(", ") || "nobody (no active team)"}`);
   await db.doc("settings/newBiz").set({ lastPhoneRun: FieldValue.serverTimestamp(), lastPhoneAdded: added }, { merge: true });
   console.log(`looked up ${looked} of ${due.length} due: ${added} added to the pool, ${noPhone} on Google without a phone, ${missed} not on Google yet`);
 }

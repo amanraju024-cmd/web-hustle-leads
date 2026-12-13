@@ -1799,7 +1799,7 @@ function screenNewBiz() {
       </div>
       <div class="toolbar"><button class="primary small" data-add>Add to pool</button><button class="linkbtn" data-skip>Skip</button></div>`
       : b.foundBy === "google"
-        ? `<p class="small muted">📞 Found on Google${b.found?.phone ? ` (${esc(b.found.phone)}${b.found.suburb ? `, ${esc(b.found.suburb)}` : ""})` : ""} and added to the pool automatically</p>`
+        ? `<p class="small muted">📞 Found on Google${b.found?.phone ? ` (${esc(b.found.phone)}${b.found.suburb ? `, ${esc(b.found.suburb)}` : ""})` : ""} and handed to the team automatically</p>`
         : `<p class="small muted">${b.status === "added" ? "✓ Added to the pool" : "Skipped"} <button class="linkbtn" data-undo>Undo</button></p>`}
     </div></article>`;
   const draw = () => {

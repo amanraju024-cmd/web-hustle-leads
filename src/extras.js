@@ -405,3 +405,20 @@ export function sharePlan(workers, pool, perWorker) {
   }
   return plan.filter((p) => p.leads.length).map(({ worker, leads }) => ({ worker, leads }));
 }
+
+/**
+ * Even split: each lead goes to whoever has the fewest uncalled leads at that moment
+ * (ties go round in order), so the team ends up level. people: [{ id, name, newCount }].
+ * Returns [{ worker, leads }] for people who get at least one.
+ */
+export function splitEvenly(people, leads) {
+  const load = people.map((p) => ({ worker: p, n: p.newCount || 0, leads: [] }));
+  if (!load.length) return [];
+  for (const l of poolOrder(leads)) {
+    const min = Math.min(...load.map((x) => x.n));
+    const p = load.find((x) => x.n === min);
+    p.leads.push(l); p.n++;
+    load.push(load.splice(load.indexOf(p), 1)[0]); // move to the back so ties take turns
+  }
+  return load.filter((x) => x.leads.length).map(({ worker, leads }) => ({ worker, leads }));
+}
