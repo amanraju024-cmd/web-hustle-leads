@@ -2320,8 +2320,8 @@ async function screenTeam() {
       <p class="muted small">Morning scoreboard, 9am shift start, 1pm check-in, 5pm wrap, deal alerts, goal unlocks, enquiries and team changes. Untick to pause them all.</p>
       <h3>🎯 Lead sharing</h3>
       <label class="check"><input type="checkbox" id="bShare" checked> Share pool leads out to the team every weekday at 6:50am</label>
-      <div class="inline small"><label for="bShareN">Top each worker up to</label><input id="bShareN" type="number" min="1" max="50" value="10" style="width:5em"><span>uncalled leads</span></div>
-      <p class="muted small">Takes unassigned leads with a phone number from the pool, newest businesses first, and hands them out in turns so it's fair. Workers who already have enough uncalled leads get none. <span id="shareLast"></span></p>
+      <div class="inline small"><label for="bShareN">Then give each person up to</label><input id="bShareN" type="number" min="1" max="50" value="10" style="width:5em"><span>more from the pool</span></div>
+      <p class="muted small">New businesses are always split evenly between you and every active worker. Other pool leads with a phone number are dealt out in turns, best first, so everyone gets the same number. Deactivated workers get none. <span id="shareLast"></span></p>
       <p class="muted small">The brief also shows at the top of Admin with a ▶ Listen button.</p>
       <button type="submit" class="primary">Save</button>
     </form>

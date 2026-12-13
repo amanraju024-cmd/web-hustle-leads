@@ -116,10 +116,11 @@ test("auto-share: best pool leads first, fair turns, topped up to the target", (
 });
 
 import { splitEvenly } from "../src/extras.js";
-test("even split: fewest uncalled leads gets the next one, ties take turns", () => {
+test("even split: same number each whatever they already have", () => {
   const leads = [1, 2, 3, 4, 5].map((i) => ({ id: "l" + i, phone: "04000000" + i, source: "New business (ABN)" }));
-  const plan = splitEvenly([{ id: "me", name: "Me", newCount: 2 }, { id: "a", name: "A", newCount: 0 }, { id: "b", name: "B", newCount: 0 }], leads);
-  const n = Object.fromEntries(plan.map((p) => [p.worker.id, p.leads.length]));
-  assert.deepEqual(n, { a: 2, b: 2, me: 1 }); // ends level at 2/2/3
+  const team = [{ id: "me", name: "Me", newCount: 20 }, { id: "a", name: "A", newCount: 0 }];
+  const n = (plan) => Object.fromEntries(plan.map((p) => [p.worker.id, p.leads.length]));
+  assert.deepEqual(n(splitEvenly(team, leads)), { me: 3, a: 2 });
+  assert.deepEqual(n(splitEvenly(team, leads, 1)), { a: 3, me: 2 });
   assert.deepEqual(splitEvenly([], leads), []);
 });

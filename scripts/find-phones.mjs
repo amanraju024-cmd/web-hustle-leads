@@ -99,7 +99,7 @@ async function main() {
   }
   // Hand every new business found (plus any left in the pool from before) straight to the team, split evenly
   const team = await loadTeam(db);
-  const shared = await applyPlan(db, splitEvenly(team, await unassignedNewBusinesses(db)), "new businesses split");
+  const shared = await applyPlan(db, splitEvenly(team, await unassignedNewBusinesses(db), Math.floor(Date.now() / 864e5)), "new businesses split");
   console.log(`split ${shared} new business lead${shared === 1 ? "" : "s"} between ${team.map((t) => t.name).join(", ") || "nobody (no active team)"}`);
   await db.doc("settings/newBiz").set({ lastPhoneRun: FieldValue.serverTimestamp(), lastPhoneAdded: added }, { merge: true });
   console.log(`looked up ${looked} of ${due.length} due: ${added} added to the pool, ${noPhone} on Google without a phone, ${missed} not on Google yet`);
