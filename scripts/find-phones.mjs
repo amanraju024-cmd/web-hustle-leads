@@ -51,7 +51,19 @@ async function searchPlaces(text) {
   return data.places || [];
 }
 
+/** Hours until Google's daily limit resets (midnight US Pacific time). */
+export function hoursToReset(now = new Date()) {
+  const la = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  return 24 - la.getHours() - la.getMinutes() / 60;
+}
+
 async function main() {
+  // GitHub often starts scheduled runs hours late. Only spend Google searches in the 3 hours before
+  // the daily reset, so a late run can't use up the next day's allowance before the team starts calling.
+  if (process.env.GITHUB_EVENT_NAME === "schedule" && hoursToReset() > 3) {
+    console.log(`skipped: ${hoursToReset().toFixed(1)}h until Google's daily reset, too early (would eat tomorrow's searches if late)`);
+    return;
+  }
   initializeApp(process.env.FIRESTORE_EMULATOR_HOST ? { projectId: "armethods" } : { credential: applicationDefault(), projectId: "armethods" });
   const db = getFirestore();
   const now = Date.now();

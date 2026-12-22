@@ -471,7 +471,7 @@ function finishGoogle(leads, suburb, trade, onlySuburb, fromCache, errors = []) 
 }
 
 export async function searchBusinesses({ suburb, tradeId, onlySuburb = true, tomtomKey = "", googleToken = "", placesKey = "",
-  coverage = "standard", cache = null, onProgress = () => {} }) {
+  coverage = "standard", cache = null, onProgress = () => {}, fallback = true }) {
   const trade = TRADES.find((t) => t.id === tradeId);
   if (!trade) throw new SearchError("Pick a business type.");
   const notes = [];
@@ -489,7 +489,7 @@ export async function searchBusinesses({ suburb, tradeId, onlySuburb = true, tom
       if (cache) cache.put(`p_${normalise(suburb)}_${tradeId}_${coverage}`, leads).catch(() => {});
       return { ...finishGoogle(leads, suburb, trade, onlySuburb, false), googleRequests: placesRequestCount - before };
     } catch (e) {
-      if (!(e instanceof QuotaError)) throw e;
+      if (!(e instanceof QuotaError) || !fallback) throw e;
       notes.push(e.message + (googleToken ? " Using the backup Google Maps connection." : " Showing OpenStreetMap results instead."));
       onProgress(googleToken ? "Daily Google limit reached, using the backup connection…" : "Daily Google limit reached, searching OpenStreetMap…");
     }
@@ -566,7 +566,7 @@ export function domainGuesses(name) {
 async function domainExists(domain, cache) {
   if (domain in cache) return cache[domain];
   try {
-    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=A`, { headers: { accept: "application/dns-json" } });
+    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=A`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(4000) });
     const data = await res.json();
     cache[domain] = data.Status === 0 && Array.isArray(data.Answer) && data.Answer.length > 0;
   } catch { return false; } // don't cache network failures

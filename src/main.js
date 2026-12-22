@@ -1,7 +1,7 @@
 // AR Methods Leads — app shell, routing and screens.
 import * as D from "./data.js";
 import { quickSignals, pageSpeed, scoreSite, siteKey, oldLabel, OLD_MIN, SetupError, CheckQuotaError } from "./oldsite.js";
-import { TRADES, searchBusinesses, SearchError, findHiddenWebsites, websiteKind, GOOGLE_COVERAGE, findPlaceForReview, reviewLink, leadKey } from "./search.js";
+import { TRADES, searchBusinesses, SearchError, QuotaError, findHiddenWebsites, websiteKind, GOOGLE_COVERAGE, findPlaceForReview, reviewLink, leadKey } from "./search.js";
 import { OWNER_EMAIL, TOMTOM_KEY, GOOGLE_MAPS_KEY, BRAND_LINK, BRAND_PHONE, PAGESPEED_KEY } from "./config.js";
 import {
   scriptFor, OBJECTIONS, AFTER_WON, BADGES, totalsFrom, earnedBadges, newBadges, weeklyReport, money, pct,
@@ -1326,46 +1326,60 @@ const FRESH_TRADES = ["mechanic", "plumber", "electrician", "painter", "landscap
   "hair", "massage", "takeaway", "bakery", "cafe", "florist", "pet", "tattoo"].filter((id) => TRADES.some((t) => t.id === id));
 
 async function freshCallList() {
-  const uncalled = state.myLeads.filter((l) => l.status === "New" && !l.lastCalledAt).length;
-  if (!confirm(`Delete your ${uncalled} uncalled lead${uncalled === 1 ? "" : "s"} and load ${FRESH_TARGET} new businesses with no website?\n\nLeads you've already called (call backs, interested, won etc.) stay.`)) return;
+  const uncalled = state.myLeads.filter((l) => l.status === "New" && !l.lastCalledAt);
+  if (!confirm(`Find ${FRESH_TARGET} new businesses with no website, then delete your ${uncalled.length} uncalled lead${uncalled.length === 1 ? "" : "s"}?\n\nLeads you've already called (call backs, interested, won etc.) stay. If Google's free searches run out, your old leads are kept.`)) return;
   const say = (msg) => { state.freshing = msg; drawMyLeads(); };
   let step = 0;
   try { step = Number(localStorage.getItem("arm_fresh_step")) || 0; } catch {}
-  const picked = [], notes = [];
-  let searches = 0;
+  const picked = [];
+  let searches = 0, quota = false, failed = "";
+  const nextPair = () => {
+    // walk through suburb × trade pairs, a different pair every time (remembered on this phone)
+    const suburb = FRESH_SUBURBS[step % FRESH_SUBURBS.length];
+    const tradeId = FRESH_TRADES[Math.floor(step / FRESH_SUBURBS.length + step) % FRESH_TRADES.length];
+    step++;
+    return { suburb, tradeId };
+  };
+  const one = async ({ suburb, tradeId }) => {
+    let result;
+    try {
+      result = await searchBusinesses({ suburb, tradeId, onlySuburb: false, placesKey: GOOGLE_MAPS_KEY, googleToken: "",
+        coverage: "quick", cache: D.searchCache(state.me), fallback: false });
+    } catch (e) {
+      if (e instanceof QuotaError) { quota = true; return; }
+      if (e instanceof SearchError) { failed = e.message; return; }
+      throw e;
+    }
+    if (!result.cached) D.recordSearch(state.me, result);
+    let list = result.leads.filter((l) => l.phoneValid && l.websiteKind !== "website");
+    if (!list.length) return;
+    const [claims, saved] = await Promise.all([D.getClaims(list.map((l) => l.id)), D.existingLeadIds(list.map((l) => l.id))]);
+    list = list.filter((l) => !claims.has(l.id) && !saved.has(l.id)); // nobody has it, and it was never worked before
+    await findHiddenWebsites(list, () => {}); // drops ones whose name.com.au is a real site
+    list = list.filter((l) => !l.maybeSite).sort((a, b) => leadScore(b) - leadScore(a)).slice(0, 8); // spread across searches
+    for (const l of list) {
+      if (picked.length >= FRESH_TARGET || picked.some((p) => p.id === l.id)) continue;
+      picked.push(l); // reserve the spot first: three searches run at once
+      try { await D.claimLead(state.me, l); }
+      catch (e) { picked.splice(picked.indexOf(l), 1); if (!(e instanceof D.TakenError)) throw e; }
+    }
+  };
   try {
-    say("Clearing your uncalled leads…");
-    const cleared = await D.clearMyUncalled(state.me, state.myLeads);
-    while (picked.length < FRESH_TARGET && searches < 12) {
-      // walk through suburb × trade pairs, a different pair every time (remembered on this phone)
-      const suburb = FRESH_SUBURBS[step % FRESH_SUBURBS.length];
-      const tradeId = FRESH_TRADES[Math.floor(step / FRESH_SUBURBS.length + step) % FRESH_TRADES.length];
-      const trade = TRADES.find((t) => t.id === tradeId);
-      step++; searches++;
-      say(`${picked.length} of ${FRESH_TARGET} found · searching ${trade.label.toLowerCase()} in ${suburb}…`);
-      let result;
-      try {
-        result = await searchBusinesses({ suburb, tradeId, onlySuburb: true, tomtomKey: TOMTOM_KEY, googleToken: state.googleToken,
-          placesKey: GOOGLE_MAPS_KEY, coverage: "quick", cache: D.searchCache(state.me) });
-      } catch (e) { if (e instanceof SearchError) { notes.push(e.message); continue; } throw e; }
-      if (!result.cached) D.recordSearch(state.me, result);
-      (result.errors || []).forEach((m) => notes.includes(m) || notes.push(m));
-      let list = result.leads.filter((l) => l.phoneValid && websiteKind(l.website || "") !== "website" && l.websiteKind !== "website"
-        && !picked.some((p) => p.id === l.id));
-      if (!list.length) continue;
-      const [claims, saved] = await Promise.all([D.getClaims(list.map((l) => l.id)), D.existingLeadIds(list.map((l) => l.id))]);
-      list = list.filter((l) => !claims.has(l.id) && !saved.has(l.id)); // nobody has it, and it was never worked before
-      await findHiddenWebsites(list, () => {}); // drops ones whose name.com.au is a real site
-      list = list.filter((l) => !l.maybeSite).sort((a, b) => leadScore(b) - leadScore(a)).slice(0, 8); // spread across searches
-      for (const l of list) {
-        if (picked.length >= FRESH_TARGET) break;
-        try { await D.claimLead(state.me, l); picked.push(l); }
-        catch (e) { if (!(e instanceof D.TakenError)) throw e; }
-      }
+    say("Searching Google Maps…");
+    while (picked.length < FRESH_TARGET && searches < 15 && !quota) {
+      const batch = [nextPair(), nextPair(), nextPair()]; // three searches at once
+      searches += batch.length;
+      say(`${picked.length} of ${FRESH_TARGET} found · searching ${batch.map((b) => `${TRADES.find((t) => t.id === b.tradeId).label.toLowerCase()} in ${b.suburb}`).join(", ")}…`);
+      await Promise.all(batch.map(one));
     }
     try { localStorage.setItem("arm_fresh_step", String(step)); } catch {}
+    // only swap out the old leads once there are new ones to call
+    let cleared = 0;
+    if (picked.length) { say("Clearing your old uncalled leads…"); cleared = await D.clearMyUncalled(state.me, uncalled); }
     state.freshing = "";
-    toast(`Cleared ${cleared}, loaded ${picked.length} fresh lead${picked.length === 1 ? "" : "s"} with no website.${picked.length < FRESH_TARGET ? " Tap again for more." : ""}${notes.length ? " " + notes[notes.length - 1] : ""}`);
+    const reset = "Google's free searches for today are used up (they reset about 4pm Perth time).";
+    toast(!picked.length ? (quota ? `${reset} Nothing was changed.` : `No new businesses found${failed ? `: ${failed}` : ""}. Nothing was changed.`)
+      : `Loaded ${picked.length} fresh lead${picked.length === 1 ? "" : "s"} with no website, cleared ${cleared} old.${quota ? ` ${reset}` : picked.length < FRESH_TARGET ? " Tap again for more." : ""}`, picked.length ? "ok" : "bad");
     if (picked.length) { state.leadFilter = "New"; state.callMode = true; state.callDone = new Set(); setPresencePage("callmode"); window.scrollTo(0, 0); }
     drawMyLeads();
   } catch (e) {

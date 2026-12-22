@@ -5,6 +5,7 @@ on:
     # 2:41pm Perth: just before Google's daily limit resets (midnight US Pacific, 3–4pm Perth), so it
     # mostly uses searches the team didn't need today, and Find leads gets a fresh allowance soon after
     - cron: '41 6 * * *'
+    - cron: '11 7 * * *'   # second try 3:11pm Perth in case GitHub skips or delays the first (the script skips if too late/early)
   workflow_dispatch:
     inputs:
       limit:
