@@ -193,6 +193,27 @@ export async function addToPool(me, leads) {
   return fresh.length;
 }
 
+/** Admin "fresh call list": deletes your own leads that were never called (status New). Called leads are kept. */
+export async function clearMyUncalled(me, leads) {
+  const mine = leads.filter((l) => l.assignedTo === me.id && l.status === "New" && !l.lastCalledAt);
+  for (const part of chunk(mine, 200)) {
+    const b = writeBatch(db);
+    part.forEach((l) => { b.delete(doc(db, "leads", l.id)); b.delete(doc(db, "claims", l.id)); });
+    await b.commit();
+  }
+  if (mine.length) logEvent(me, "pool", `cleared ${mine.length} uncalled lead${mine.length === 1 ? "" : "s"} for a fresh call list`);
+  return mine.length;
+}
+/** Admin: which of these business ids are already saved as leads (any status, anyone). */
+export async function existingLeadIds(ids) {
+  const out = new Set();
+  for (const part of chunk([...new Set(ids)], 30)) {
+    const snap = await getDocs(query(collection(db, "leads"), where(documentId(), "in", part)));
+    snap.forEach((d) => out.add(d.id));
+  }
+  return out;
+}
+
 /** Admin: assign (worker) or unassign (null) leads, keeping claims in sync. */
 export async function assignLeads(me, leadIds, worker) {
   for (const part of chunk(leadIds, 200)) {

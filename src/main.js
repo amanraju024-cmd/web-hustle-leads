@@ -1,7 +1,7 @@
 // AR Methods Leads — app shell, routing and screens.
 import * as D from "./data.js";
 import { quickSignals, pageSpeed, scoreSite, siteKey, oldLabel, OLD_MIN, SetupError, CheckQuotaError } from "./oldsite.js";
-import { TRADES, searchBusinesses, SearchError, findHiddenWebsites, GOOGLE_COVERAGE, findPlaceForReview, reviewLink, leadKey } from "./search.js";
+import { TRADES, searchBusinesses, SearchError, findHiddenWebsites, websiteKind, GOOGLE_COVERAGE, findPlaceForReview, reviewLink, leadKey } from "./search.js";
 import { OWNER_EMAIL, TOMTOM_KEY, GOOGLE_MAPS_KEY, BRAND_LINK, BRAND_PHONE, PAGESPEED_KEY } from "./config.js";
 import {
   scriptFor, OBJECTIONS, AFTER_WON, BADGES, totalsFrom, earnedBadges, newBadges, weeklyReport, money, pct,
@@ -1236,8 +1236,12 @@ function drawMyLeads() {
     return (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0);
   });
   const queueSize = callQueue(leads).length;
+  const fresh = !isAdmin() ? "" : state.freshing
+    ? `<section class="card fresh-run"><span class="spinner"></span><div><b>Building your fresh call list…</b><p class="muted small">${esc(state.freshing)}</p></div></section>`
+    : `<button class="ghost fresh-start" data-fresh>⚡ Fresh call list <span>Clear your uncalled leads and load ${FRESH_TARGET} new businesses with no website</span></button>`;
   body.innerHTML = `
-    ${queueSize ? `<button class="primary callmode-start" data-callmode>📞 Start call mode <span>${queueSize} to call, hottest first</span></button>` : ""}
+    ${fresh}
+    ${queueSize && !state.freshing ? `<button class="primary callmode-start" data-callmode>📞 Start call mode <span>${queueSize} to call, hottest first</span></button>` : ""}
     <div class="toolbar"><button class="ghost small" data-addref>🤝 Add a referral</button>
       <input id="leadSearch" type="search" placeholder="🔍 Search my leads" aria-label="Search my leads" value="${esc(state.leadQuery || "")}" style="flex:1;min-width:160px"></div>
     <div class="chips">${Object.keys(groups).map((k) =>
@@ -1254,6 +1258,7 @@ function drawMyLeads() {
     search.blur(); drawMyLeads(); // the redraw skips while an input has focus, so let go first
     const again = $("#leadSearch"); again?.focus(); again?.setSelectionRange(pos, pos);
   });
+  body.querySelector("[data-fresh]")?.addEventListener("click", freshCallList);
   body.querySelector("[data-callmode]")?.addEventListener("click", () => { state.callMode = true; state.callDone = new Set(); setPresencePage("callmode"); window.scrollTo(0, 0); drawMyLeads(); });
   body.querySelectorAll("article[data-id]").forEach(wireLeadCard);
 }
@@ -1309,6 +1314,68 @@ function needsCallToday(l, now = new Date()) {
   }
   return false;
 }
+// ---------- Admin: fresh call list ----------
+// Clears the owner's never-called leads, then searches Google Maps across busy trades and Perth suburbs
+// for businesses with a phone and no real website that nobody on the team has yet, best first.
+const FRESH_TARGET = 25;
+const FRESH_SUBURBS = ["Joondalup", "Wanneroo", "Malaga", "Morley", "Midland", "Ellenbrook", "Belmont", "Victoria Park", "Cannington",
+  "Canning Vale", "Bibra Lake", "Fremantle", "Rockingham", "Baldivis", "Armadale", "Kelmscott", "Osborne Park", "Balcatta", "Wangara",
+  "Bayswater", "Welshpool", "Myaree", "O'Connor", "Kwinana", "Mirrabooka", "Innaloo", "Bentley", "Gosnells", "Maddington", "Mandurah"];
+// trades that often run on word of mouth and Facebook rather than a website
+const FRESH_TRADES = ["mechanic", "plumber", "electrician", "painter", "landscaper", "cleaner", "builder", "barber", "nails", "beauty",
+  "hair", "massage", "takeaway", "bakery", "cafe", "florist", "pet", "tattoo"].filter((id) => TRADES.some((t) => t.id === id));
+
+async function freshCallList() {
+  const uncalled = state.myLeads.filter((l) => l.status === "New" && !l.lastCalledAt).length;
+  if (!confirm(`Delete your ${uncalled} uncalled lead${uncalled === 1 ? "" : "s"} and load ${FRESH_TARGET} new businesses with no website?\n\nLeads you've already called (call backs, interested, won etc.) stay.`)) return;
+  const say = (msg) => { state.freshing = msg; drawMyLeads(); };
+  let step = 0;
+  try { step = Number(localStorage.getItem("arm_fresh_step")) || 0; } catch {}
+  const picked = [], notes = [];
+  let searches = 0;
+  try {
+    say("Clearing your uncalled leads…");
+    const cleared = await D.clearMyUncalled(state.me, state.myLeads);
+    while (picked.length < FRESH_TARGET && searches < 12) {
+      // walk through suburb × trade pairs, a different pair every time (remembered on this phone)
+      const suburb = FRESH_SUBURBS[step % FRESH_SUBURBS.length];
+      const tradeId = FRESH_TRADES[Math.floor(step / FRESH_SUBURBS.length + step) % FRESH_TRADES.length];
+      const trade = TRADES.find((t) => t.id === tradeId);
+      step++; searches++;
+      say(`${picked.length} of ${FRESH_TARGET} found · searching ${trade.label.toLowerCase()} in ${suburb}…`);
+      let result;
+      try {
+        result = await searchBusinesses({ suburb, tradeId, onlySuburb: true, tomtomKey: TOMTOM_KEY, googleToken: state.googleToken,
+          placesKey: GOOGLE_MAPS_KEY, coverage: "quick", cache: D.searchCache(state.me) });
+      } catch (e) { if (e instanceof SearchError) { notes.push(e.message); continue; } throw e; }
+      if (!result.cached) D.recordSearch(state.me, result);
+      (result.errors || []).forEach((m) => notes.includes(m) || notes.push(m));
+      let list = result.leads.filter((l) => l.phoneValid && websiteKind(l.website || "") !== "website" && l.websiteKind !== "website"
+        && !picked.some((p) => p.id === l.id));
+      if (!list.length) continue;
+      const [claims, saved] = await Promise.all([D.getClaims(list.map((l) => l.id)), D.existingLeadIds(list.map((l) => l.id))]);
+      list = list.filter((l) => !claims.has(l.id) && !saved.has(l.id)); // nobody has it, and it was never worked before
+      await findHiddenWebsites(list, () => {}); // drops ones whose name.com.au is a real site
+      list = list.filter((l) => !l.maybeSite).sort((a, b) => leadScore(b) - leadScore(a)).slice(0, 8); // spread across searches
+      for (const l of list) {
+        if (picked.length >= FRESH_TARGET) break;
+        try { await D.claimLead(state.me, l); picked.push(l); }
+        catch (e) { if (!(e instanceof D.TakenError)) throw e; }
+      }
+    }
+    try { localStorage.setItem("arm_fresh_step", String(step)); } catch {}
+    state.freshing = "";
+    toast(`Cleared ${cleared}, loaded ${picked.length} fresh lead${picked.length === 1 ? "" : "s"} with no website.${picked.length < FRESH_TARGET ? " Tap again for more." : ""}${notes.length ? " " + notes[notes.length - 1] : ""}`);
+    if (picked.length) { state.leadFilter = "New"; state.callMode = true; state.callDone = new Set(); setPresencePage("callmode"); window.scrollTo(0, 0); }
+    drawMyLeads();
+  } catch (e) {
+    try { localStorage.setItem("arm_fresh_step", String(step)); } catch {}
+    state.freshing = "";
+    drawMyLeads();
+    toast(D.authMessage(e), "bad");
+  }
+}
+
 function callQueue(leads) {
   const now = new Date();
   const done = state.callDone || new Set();
