@@ -42,5 +42,5 @@ export async function applyPlan(db, plan, label) {
 /** Every new business (ABN) lead sitting unassigned in the pool, ready to split. */
 export async function unassignedNewBusinesses(db) {
   return (await db.collection("leads").where("assignedTo", "==", null).get()).docs
-    .map((d) => ({ id: d.id, ...d.data() })).filter((l) => l.source === "New business (ABN)");
+    .map((d) => ({ id: d.id, ...d.data() })).filter((l) => l.source === "New business (ABN)" && l.websiteKind !== "website");
 }

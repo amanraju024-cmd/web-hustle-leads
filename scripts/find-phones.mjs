@@ -60,7 +60,7 @@ async function main() {
     .filter((b) => (b.phoneTries || 0) < RETRY_DAYS.length + 1 && !(b.nextLookup?.toMillis?.() > now))
     .sort((a, z) => (!!z.trade - !!a.trade) || String(z.registered).localeCompare(String(a.registered)))
     .slice(0, LIMIT);
-  let added = 0, noPhone = 0, missed = 0, looked = 0;
+  let added = 0, noPhone = 0, missed = 0, looked = 0, hasSite = 0;
   for (const b of due) {
     let places;
     try { places = await searchPlaces(`${b.name} ${b.postcode} WA`); looked++; }
@@ -83,6 +83,11 @@ async function main() {
         nextLookup: tries <= RETRY_DAYS.length ? Timestamp.fromMillis(now + RETRY_DAYS[tries - 1] * DAY) : null });
       continue;
     }
+    if (websiteKind(website) === "website") {
+      hasSite++; // already has a real website: not worth a cold call to sell one
+      await b.ref.update({ status: "skipped", foundBy: "google", found, phoneTries: tries, lookedUpAt: FieldValue.serverTimestamp(), lookup: "has website" });
+      continue;
+    }
     const lead = { name: b.name, suburb: suburb || `WA ${b.postcode}` };
     const id = leadKey(lead);
     const ref = db.doc(`leads/${id}`);
@@ -103,7 +108,7 @@ async function main() {
   const shared = await applyPlan(db, splitEvenly(team, await unassignedNewBusinesses(db), Math.floor(Date.now() / 864e5)), "new businesses split");
   console.log(`split ${shared} new business lead${shared === 1 ? "" : "s"} between ${team.map((t) => t.name).join(", ") || "nobody (no active team)"}`);
   await db.doc("settings/newBiz").set({ lastPhoneRun: FieldValue.serverTimestamp(), lastPhoneAdded: added }, { merge: true });
-  console.log(`looked up ${looked} of ${due.length} due: ${added} added to the pool, ${noPhone} on Google without a phone, ${missed} not on Google yet`);
+  console.log(`looked up ${looked} of ${due.length} due: ${added} added, ${hasSite} skipped (already have a website), ${noPhone} on Google without a phone, ${missed} not on Google yet`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();

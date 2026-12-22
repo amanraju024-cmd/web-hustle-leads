@@ -1778,7 +1778,7 @@ function screenNewBiz() {
   view().innerHTML = `${adminNav("newbiz")}
     <h1 class="page">New businesses</h1>
     <p class="muted">Perth businesses that registered in the last few weeks, from the government's free ABN list (updated every Wednesday). Brand new businesses usually don't have a website yet and nobody else has called them.</p>
-    <p class="muted small"><b>Phone numbers are found for you:</b> every morning the app looks these up on Google Maps and puts the ones it's sure about straight into the pool, ready to call. The ones left here aren't on Google yet (the app tries again in 2 weeks). For those, tap <b>🔎 Find on Google</b> or <b>Socials</b>, paste a number or Instagram/Facebook link and tap <b>Add to pool</b>, or <b>Skip</b>.</p>
+    <p class="muted small"><b>Phone numbers are found for you:</b> every afternoon the app looks these up on Google Maps and splits the ones it's sure about evenly between you and the team. Businesses that already have their own website are skipped (shown under Skipped). The ones left here aren't on Google yet (the app tries again in 2 weeks). For those, tap <b>🔎 Find on Google</b> or <b>Socials</b>, paste a number or Instagram/Facebook link and tap <b>Add to pool</b>, or <b>Skip</b>.</p>
     <p class="muted small" id="nbRun"></p>
     <div class="chips" id="nbTabs"></div>
     <div class="toolbar"><select id="nbTrade" aria-label="Trade"><option value="">All trades</option></select></div>
@@ -1798,6 +1798,8 @@ function screenNewBiz() {
         <input data-link placeholder="Website, Instagram or Facebook (optional)" aria-label="Website or social link" value="${esc(b.found?.website || "")}">
       </div>
       <div class="toolbar"><button class="primary small" data-add>Add to pool</button><button class="linkbtn" data-skip>Skip</button></div>`
+      : b.lookup === "has website"
+        ? `<p class="small muted">🌐 Already has its own website${b.found?.website ? ` (<a href="${esc(b.found.website)}" target="_blank" rel="noopener">${esc(b.found.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))}</a>)` : ""}, so it wasn't handed out</p>`
       : b.foundBy === "google"
         ? `<p class="small muted">📞 Found on Google${b.found?.phone ? ` (${esc(b.found.phone)}${b.found.suburb ? `, ${esc(b.found.suburb)}` : ""})` : ""} and handed to the team automatically</p>`
         : `<p class="small muted">${b.status === "added" ? "✓ Added to the pool" : "Skipped"} <button class="linkbtn" data-undo>Undo</button></p>`}

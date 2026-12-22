@@ -24,7 +24,8 @@ show("new businesses", nb);
 if (DRY) process.exit(0);
 const a = await applyPlan(db, nb, "new businesses split");
 
-const pool = (await db.collection("leads").where("assignedTo", "==", null).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+const pool = (await db.collection("leads").where("assignedTo", "==", null).get()).docs.map((d) => ({ id: d.id, ...d.data() }))
+  .filter((l) => !(l.source === "New business (ABN)" && l.websiteKind === "website"));
 const top = splitEvenly(team, poolOrder(pool).slice(0, perWorker * team.length), Math.floor(Date.now() / 864e5) + 1);
 show("top-up", top);
 const b = await applyPlan(db, top, "shared");
