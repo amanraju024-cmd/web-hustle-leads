@@ -6,7 +6,7 @@
 import { initializeApp, applicationDefault } from "firebase-admin/app";
 import { getFirestore, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { GOOGLE_MAPS_KEY } from "../src/config.js";
-import { leadKey } from "../src/search.js";
+import { leadKey, websiteKind } from "../src/search.js";
 import { cleanPhone } from "../src/util.js";
 import { splitEvenly } from "../src/extras.js";
 import { loadTeam, applyPlan, unassignedNewBusinesses } from "./assign.mjs";
@@ -36,7 +36,8 @@ export function pickPlace(ourName, places) {
   return (places || []).find((p) => / WA \d{4}/.test(p.formattedAddress || "") && p.businessStatus !== "CLOSED_PERMANENTLY" && sameBusiness(ourName, p)) || null;
 }
 
-const socialOf = (url) => /instagram\.com/i.test(url) ? "social" : /facebook\.com|fb\.com/i.test(url) ? "social" : url ? "website" : "none";
+// Same rules as the app's search: Linktree, Fresha, Square, Google business pages etc. are not a real website
+const socialOf = websiteKind;
 
 async function searchPlaces(text) {
   const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
